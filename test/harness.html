@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>dsh-chat-attention · DOM harness</title>
+<style>
+  body{background:#141518;color:#e8eaee;font:14px/1.6 -apple-system,"PingFang SC",sans-serif;margin:0;padding:24px}
+  .chat{max-width:720px;display:flex;flex-direction:column;gap:12px}
+  .msg{background:#1e2126;border:1px solid #2a2e35;border-radius:10px;padding:9px 11px}
+  .msg.me{background:#243044;border-color:#2f3f57}
+  .msg p{margin:0}
+</style>
+</head>
+<body>
+<main class="chat" id="stream">
+  <div class="msg me"><p>大总管，报表那块先动，UAT 登录问题也排一下。</p></div>
+  <div class="msg"><p>[Work #W9 from 大总管 · reply closes work] 报表模块分页查询有性能瓶颈，先看索引。</p></div>
+  <div class="msg"><p>[Work #W3 from 大总管 · reply closes work] UAT 登录问题我先复现。</p></div>
+  <div class="msg"><p>[Work #W9 · 后端开发 asks before continuing] 字段口径用创建时间还是支付时间？</p></div>
+  <div class="msg"><p>[Note from 测试验收 · FYI only, no reply needed] 登录问题复现了，是 token 刷新并发。</p></div>
+  <div class="msg"><p>[Work #W9 completed by 后端开发 · closed] 加了联合索引，QPS 提升 3.2 倍。</p></div>
+  <div class="msg"><p>[Work #W3 · 前端开发 asks before continuing] Toast 文案要不要跟 UAT 单子一致？</p></div>
+  <div class="msg"><p>[Group chat "Launch" · new message] 这条应该被当成知会。</p></div>
+  <div class="msg"><p>普通消息，不应该被标记。</p></div>
+</main>
+
+<script>
+  window.__ModuleLoader__ = {
+    load(def) { window.__def = def },
+  }
+</script>
+<script src="../lib/client.js"></script>
+<script>
+  // Materialize the factory the way the module system does.
+  window.__boot = () => {
+    const exports = window.__def.factory(() => { throw new Error('no require expected') })
+    const api = { exports }
+    exports.apply({ effect: (fn) => { const dispose = fn(); api.dispose = dispose } })
+    return api
+  }
+</script>
+</body>
+</html>

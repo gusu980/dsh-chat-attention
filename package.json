@@ -1,0 +1,26 @@
+{
+  "name": "dsh-chat-attention",
+  "version": "0.1.0",
+  "description": "把并行 Bot 的会话流按工作项标记：三档状态色条、工作链徽标、任务台面板。纯客户端插件，可随时停用。",
+  "keywords": ["dsh", "dsh-plugin", "dsh-bundle", "chat", "attention", "bot-team"],
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": ["lib/", "src/", "tools/", "cordis.patch.yml", "README.md", "README.zh.md", "LICENSE"],
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node tools/test.mjs",
+    "prepare": "node tools/build.mjs"
+  },
+  "repository": { "type": "git", "url": "git+https://github.com/gusu980/dsh-chat-attention.git" },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": { "platform": "web", "inject": [] }
+  }
+}
