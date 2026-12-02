@@ -133,6 +133,33 @@ export function parseHeader(input) {
   return null
 }
 
+/**
+ * ds-bot renders bot relays as `.bt-event` rows whose role survives only as a
+ * localized prefix ("追问来自 后端开发"), and inline question cards as
+ * `.bt-q-inline`. These labels are the same strings the Bot UI itself uses.
+ */
+export const ROLE_LABELS = [
+  ['追问来自', 'ask'], ['Question from', 'ask'],
+  ['答复来自', 'run'], ['Answer from', 'run'],
+  ['收到回复', 'done'], ['Reply from', 'done'],
+  ['静默留言来自', 'fyi'], ['Note from', 'fyi'],
+  ['已由以下成员取消', 'done'], ['Cancelled by', 'done'],
+  ['叫停者', 'done'], ['Stopped by', 'done'],
+  ['收到消息', 'run'], ['Message from', 'run'],
+]
+
+/** Read one ds-bot event row: kind from its label, sender from the remainder. */
+export function classifyEvent(text) {
+  const flat = String(text || '').replace(/\s+/g, ' ').trim()
+  if (!flat) return null
+  for (const [label, kind] of ROLE_LABELS) {
+    if (!flat.startsWith(label)) continue
+    const sender = flat.slice(label.length).replace(/^[：:\s]+/, '').trim() || null
+    return { kind, sender, label, chip: sender || label, preview: '' }
+  }
+  return null
+}
+
 /** Stable hue for a work or sender label. */
 export function hueFor(label) {
   let h = 0
@@ -163,15 +190,25 @@ function bubbleOf(el) {
 }
 
 /**
- * Decorate every message whose text opens with a work header.
- *
- * The walker accepts only elements whose first child is a text node starting
- * with `[` — that check is cheap, so a full scan of a long conversation stays
- * affordable, and it catches rows rendered before this module ran.
+ * Decorate the conversation: Bot relay rows and inline question cards first
+ * (the real Bot-mode DOM), then a text fallback for plain conversations.
  */
 function decorateTree(_root, seen, onFound) {
+  for (const el of document.querySelectorAll('.bt-event, .bt-q-inline')) {
+    if (seen.has(el)) continue
+    const parsed = el.classList.contains('bt-q-inline')
+      ? { kind: 'ask', sender: null, label: '提问卡', chip: '等你回答', preview: '' }
+      : classifyEvent(el.textContent)
+    if (!parsed) continue
+    seen.add(el)
+    onFound(el, parsed)
+  }
+
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT, {
     acceptNode(node) {
+      if (node.classList.contains('bt-event') || node.classList.contains('bt-q-inline')) {
+        return NodeFilter.FILTER_REJECT
+      }
       const first = node.firstChild
       if (!first || first.nodeType !== 3) return NodeFilter.FILTER_SKIP
       const lead = first.data.trimStart()
@@ -180,7 +217,7 @@ function decorateTree(_root, seen, onFound) {
   })
   let found = 0
   let node = walker.nextNode()
-  while (node && found < 200) {
+  while (node && found < 120) {
     const text = (node.textContent || '').trimStart()
     if (text.length > 2 && text.length < 4000) {
       const parsed = parseHeader(text)
@@ -188,7 +225,7 @@ function decorateTree(_root, seen, onFound) {
         const host = bubbleOf(node)
         if (host && !seen.has(host)) {
           seen.add(host)
-          onFound(host, parsed, node)
+          onFound(host, { ...parsed, label: parsed.work ? `#${parsed.work}` : parsed.sender || '工作', chip: parsed.work ? `#${parsed.work}` : parsed.sender || '' })
           found += 1
         }
       }
@@ -216,8 +253,8 @@ function install(ctx) {
   style.textContent = CSS
   document.head.appendChild(style)
 
-  const keyOf = (p) => (p.work ? `W:${p.work}` : p.sender ? `B:${p.sender}` : `K:${p.kind}`)
-  const labelOf = (p) => (p.work ? `#${p.work}` : p.sender ? p.sender : KIND_LABEL[p.kind])
+  const keyOf = (p) => (p.work ? `W:${p.work}` : p.sender ? `B:${p.sender}` : `L:${p.label || p.kind}`)
+  const labelOf = (p) => p.label || (p.work ? `#${p.work}` : p.sender || KIND_LABEL[p.kind])
 
   function applyFocus() {
     if (focus) document.body.setAttribute('data-attn-focus', focus)
@@ -232,16 +269,12 @@ function install(ctx) {
     host.dataset.attnKind = parsed.kind
     if (parsed.work) host.dataset.attnWork = parsed.work
     if (parsed.sender) host.dataset.attnSender = parsed.sender
-    const chip = parsed.work
-      ? `#${parsed.work}${parsed.sender ? ` · ${parsed.sender}` : ''}`
-      : parsed.sender || ''
+    const chip = parsed.chip || parsed.sender || ''
     if (chip) host.dataset.attnChip = chip
     host.style.setProperty('--attn-hue', String(hueFor(parsed.work || parsed.sender || 'work')))
     host.dataset.attnKey = keyOf(parsed)
     host.dataset.attnLabel = labelOf(parsed)
-    host.dataset.attnPreview = preview(host.textContent)
-    // Later renders of the same row overwrite nothing: only the newest row per
-    // work feeds the console, so it reflects the current tail of that chain.
+    host.dataset.attnPreview = parsed.preview || ''
     const prev = rowsByWork.get(keyOf(parsed))
     if (!prev || !prev.isConnected || (prev.compareDocumentPosition(host) & Node.DOCUMENT_POSITION_FOLLOWING)) {
       rowsByWork.set(keyOf(parsed), host)

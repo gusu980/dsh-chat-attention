@@ -1,6 +1,6 @@
 {
   "name": "dsh-chat-attention",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "把并行 Bot 的会话流按工作项标记：三档状态色条、工作链徽标、任务台面板。纯客户端插件，可随时停用。",
   "keywords": [
     "dsh",
