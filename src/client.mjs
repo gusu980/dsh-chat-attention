@@ -269,9 +269,18 @@ function install(ctx) {
     return pill
   }
 
+  function liveRows() {
+    let live = 0
+    rowsByWork.forEach((row) => { if (row.isConnected) live += 1 })
+    return live
+  }
+
   function paintPill() {
     buildPill()
     const { ask, run } = counts()
+    // Nothing decorated in this conversation: stay out of the way entirely.
+    pill.hidden = liveRows() === 0
+    if (pill.hidden) return
     const badge = pill.querySelector('.n')
     badge.textContent = String(ask)
     badge.classList.toggle('zero', ask === 0)
@@ -368,7 +377,7 @@ function install(ctx) {
       empty.textContent = '这一段会话里还没有跨 Bot 的工作消息。'
       body.appendChild(empty)
     }
-    panel.hidden = !open
+    panel.hidden = !open || liveRows() === 0
   }
 
   function setOpen(next) {
